@@ -1,0 +1,66 @@
+from snakemake.utils import min_version
+import pandas as pd
+import os
+import gzip
+
+min_version("9.4.0")
+
+configfile: "config/config.yaml"
+
+SP = ["daur","dtri"]
+MULLERS = ["Muller_A","Muller_B","Muller_C","Muller_D","Muller_E","Muller_F"]
+MULLERS_NO_F = ["Muller_A","Muller_B","Muller_C","Muller_D","Muller_E"]
+
+include: "rules/reads.smk"
+include: "rules/utils.smk"
+include: "rules/simple_hic.smk"
+include: "rules/assemble.smk"
+include: "rules/ygs-final.smk"
+include: "rules/mito.smk"
+#include: "rules/pangenome.smk"
+#include: "rules/interspecies_variants.smk"
+include: "rules/wgs-alignments.smk"
+include: "rules/hifi-mapping.smk"
+include: "rules/read_qc.smk"
+include: "rules/qc.smk"
+include: "rules/kmer_multiplicity.smk"
+include: "rules/y_seq_pcr_design4.smk"
+#include: "rules/pangenome_primary.smk"
+
+wildcard_constraints:
+    species="daur|dtri",
+    rspecies="daur|dtri",
+    asm="dtri_genome|daur_genome|purged.renamed|contig_corrected|y_and_other_ctgs|split|purged|asm.hic.pa_ctg|asm.hic.p_ctg|asm.hic.hap1.p_ctg|asm.hic.hap2.p_ctg",
+    draft="final|inspector|combined_purged_ylinked|hifiasm|yahs|JBAT_post_yahs|rename_as_muller",
+    mate="r1|r2",
+    pht="A|Y|NY1|NYF|YF",
+
+rule all:
+    input:
+        # each of these steps requires some manual inspection before adjusting params/making .assembly files
+        # and preceding - recommend to comment out all but one of these lines until you are ready to run 
+        # assembly finalization steps
+        expand("results/assembly/purge_haplotigs/{pht}/{species}/bam.histogram.png",pht=["Y","NY1",],species=SP),
+        expand("results/assembly/JBAT_post_yahs/{species}/{species}_forJBAT.hic",species=SP),
+        expand("results/assembly/purge_haplotigs/{pht}/{species}/bam.histogram.png",pht=["YF","NYF",],species=SP),
+        
+        # get components of final assembly, annotations, and qc
+        rules.final_assembly_results.input,
+        rules.collect_mito_results.input,
+        
+        # get y validation results
+        rules.collect_y_seq_pcr_design4.input,
+        rules.collect_ygs_final_results.input,
+
+        # qc
+        rules.collect_read_qc.input,
+        rules.collect_qc_results.input,
+        
+        # # haplotype results
+        # #rules.collect_cross_mapping_results.input,
+        # rules.collect_haplotype_results.input,
+        # rules.collect_haplotype_best_mappings.input,
+        # rules.collect_pangenome_results.input,
+        
+        # # kmer multiplicity on Y
+        #rules.collect_kmer_multiplicity_results.input,

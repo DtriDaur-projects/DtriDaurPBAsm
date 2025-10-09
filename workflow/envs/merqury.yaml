@@ -1,0 +1,7 @@
+name: merqury
+channels:
+  - conda-forge
+  - bioconda
+  - defaults
+dependencies:
+  - merqury=1.3

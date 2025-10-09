@@ -1,0 +1,9 @@
+name: ygs
+channels:
+  - conda-forge
+  - bioconda
+  - defaults
+dependencies:
+  - perl-bit-vector=7.4
+  - perl-carp-clan=6.08
+  - perl-perlio-gzip=0.20

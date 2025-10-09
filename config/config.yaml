@@ -1,0 +1,257 @@
+# -----------------------------------------------------------------------------
+# input data
+# -----------------------------------------------------------------------------
+species:
+  daur:
+    pacbio_male: [../resources/T4_m64165_220812_090332.hifi_reads.fastq.gz]
+    ont_female: [../resources/auraria_both_runs.fastq]
+    hic_mixed: 
+      r1: [../resources/auraria_HiC_1_S1_R1_001.fastq.gz,../resources/auraria_HiC_2_S2_R1_001.fastq.gz]
+      r2: [../resources/auraria_HiC_1_S1_R2_001.fastq.gz,../resources/auraria_HiC_2_S2_R2_001.fastq.gz]
+    wgs_male:
+      r1: [../resources/dummy]
+      r2: [../resources/dummy]
+    wgs_female:
+      r1: [../resources/auraria_females_00_gDNA_1.fq.gz]
+      r2: [../resources/auraria_females_00_gDNA_2.fq.gz]
+  dtri:
+    pacbio_male: [../resources/T8_m64269e_220814_162735.hifi_reads.fastq.gz]
+    ont_female: [../resources/SRR11780659_1.fastq.gz] # SRR11780659, nicole's paper, 14028-0651.00
+    corrected_ont_female: [../resources/D_triauraria_all_seqs.trimmedReads.fasta.gz] # /projectsp/f_cee53_1/ellison_lab/aparna/Markdowns_Aparna/CANU_Assembly/Combined_Sequences/D_triauraria_all_sequs_assembly_200m/D_triauraria_all_seqs.trimmedReads.fasta.gz
+    ultralong_male: [../resources/dtri_males_ultralong_run1_110123.bam.fastq.gz, ../resources/dtri_males_ultralong_run2_110123.bam.fastq.gz,../resources/dtri_males_ultralong_run3_121923.bam.fastq.gz]
+    hic_mixed:
+      r1: [../resources/triauraria_nuclei_index4_S1_R1_001.fastq.gz,../resources/triauraria_nuclei_index7_S2_R1_001.fastq.gz]
+      r2: [../resources/triauraria_nuclei_index4_S1_R2_001.fastq.gz,../resources/triauraria_nuclei_index7_S2_R2_001.fastq.gz]
+    wgs_male: #miller, supposedly 14028-0691.9, but CE and NT compared this to our strain and it's the same - see NT's 2020 Plos Genetics paper
+      r1: [../resources/SRR7285293_1.fastq.gz]
+      r2: [../resources/SRR7285293_2.fastq.gz]
+    wgs_female: # see resources/README.md and my notes in the Box lab notebook for details
+      r1: [../resources/dtri.y-chrom-drafter-c9c49a6.asm.hic.pa_ctg_1.fq.gz]
+      r2: [../resources/dtri.y-chrom-drafter-c9c49a6.asm.hic.pa_ctg_2.fq.gz]
+
+# -----------------------------------------------------------------------------
+# Species-invariant general configuration for assembly process
+# -----------------------------------------------------------------------------
+
+extra_tool_args:
+  hifiasm: "--hg-size 250m --ul-cut 10000" # -s 0.1 also works well
+  trimmomatic_hic: 'ILLUMINACLIP:/usr/local/share/trimmomatic-0.32-4/adapters/TruSeq3-PE.fa:2:30:10 LEADING:10 TRAILING:10 SLIDINGWINDOW:4:15 MINLEN:36' # nicole's approach to trimming
+
+# -----------------------------------------------------------------------------
+# JUICERTOOLS info
+# -----------------------------------------------------------------------------
+
+# used for generating .hic files from pairs files (from simple_hic workflow and yahs bin files)
+JUICERTOOLS_NEW: /cache/home/mal456/bin/juicer_tools_1.22.01.jar
+
+# -----------------------------------------------------------------------------
+# read cleanup
+# -----------------------------------------------------------------------------
+
+# used for filtering raw reads
+KRAKEN2_DB: /projectsp/f_cee53_1/ellison_lab/matt/DtriDaurMain/resources/k2_nt/
+
+# commit 7ee9bec
+# ideally id write some code to handle trailing slashes, but for now, just don't use a trailing slash
+HIFIADAPTERFILT_GIT_REPO: /cache/home/mal456/repos/HiFiAdapterFilt
+
+# ultralong read length cutoff for hifiasm
+MIN_ULTRALONG_READ_LENGTH: 10000
+
+# -----------------------------------------------------------------------------
+# Y-linked contig separation
+# -----------------------------------------------------------------------------
+
+# YGS script for finding Y-linked contigs
+YGS_SCRIPT: ../resources/YGS.pl
+
+# YGS kmer size
+YGS_KMER_SIZE: 15
+
+# cutoffs used after YGS for finding Y-linked contigs
+# expressed as a percent (ie 75 = 75%)
+# original ygs paper used 80%, but more recent Almeida et al. Oligopaint paper used 75%
+YGS_CUTOFF:
+  daur: 75
+  dtri: 75
+
+# -----------------------------------------------------------------------------
+# PurgeHap configuration - multiple rounds
+# -----------------------------------------------------------------------------
+
+# set alignment coverage - if a ctg's two best alignments cover more 
+# than this percent of the ctg, it is purged
+PURGEHAPY_ALIGN_COV:
+  daur: 75
+  dtri: 75
+
+PURGEHAPNY1_ALIGN_COV:
+  daur: 85
+  dtri: 84
+
+PURGEHAPYF_ALIGN_COV:
+  daur: 99
+  dtri: 99
+
+PURGEHAPNYF_ALIGN_COV:
+  daur: 90
+  dtri: 90
+
+# used for purging haplotigs from putative Y-linked contigs
+# this can be tricky forthe Y as it is hemizygous and may yield a single peak hist.
+# see these issues for advice from purge_haplotigs author re what to do with single peak hist.
+# as suggested, we assume the major peak is the 1x peak, estimate the 0.5x peak is somewhere around
+# 0.5 of the 1x peak center
+# then we guesstimate cutoffs to capture the 0.5x peak despite it being very very small/nonexistent
+# here we estimate the 0.5x peak is much lower due to repeats present in multiple copies on both 1x seqs
+# and 0.5x seqs - otherwise we get very aggressive purging that reduces apparent Y-linked content way
+# below expected levels - down to ~15mb.
+# https://bitbucket.org/mroachawri/purge_haplotigs/issues/171/one-peak-histogram
+# https://bitbucket.org/mroachawri/purge_haplotigs/issues/129/single-peak-histogram
+# https://bitbucket.org/mroachawri/purge_haplotigs/issues/173/histogram-with-single-peak-at-low-coverage  
+PURGEHAPY_LOW_CUT:
+  daur: 5
+  dtri: 5
+PURGEHAPY_MED_CUT:
+  daur: 20
+  dtri: 25
+PURGEHAPY_HI_CUT:
+  daur: 300
+  dtri: 300
+
+# used for purging haplotigs from probably not Y-linked contigs
+PURGEHAPNY1_LOW_CUT:
+  daur: 25
+  dtri: 20
+PURGEHAPNY1_MED_CUT:
+  daur: 70
+  dtri: 100
+PURGEHAPNY1_HI_CUT:
+  daur: 300
+  dtri: 300
+
+# for post NY1 althap misjoin detection: size of potential misjoin to split on
+# mainly because we noted that sometimes a muller b althap is joined to muller a
+# note that this won't correct misjoined sequence that isn't present elsewhere in the assembly as the primary haplotype
+COARSE_MISJOIN_SIZE: 
+  daur: 250000
+  dtri: 500000
+
+# used for purging haplotigs after scaffolding
+PURGEHAPNYF_LOW_CUT:
+  daur: 25
+  dtri: 30
+PURGEHAPNYF_MED_CUT:
+  daur: 70
+  dtri: 90
+PURGEHAPNYF_HI_CUT:
+  daur: 300
+  dtri: 300
+
+PURGEHAPYF_LOW_CUT:
+  daur: 5
+  dtri: 5
+PURGEHAPYF_MED_CUT:
+  daur: 15
+  dtri: 15
+PURGEHAPYF_HI_CUT:
+  daur: 300
+  dtri: 300
+
+# -----------------------------------------------------------------------------
+# YAHS configuration
+# -----------------------------------------------------------------------------
+
+YAHS_QUALITY_CUTOFF: 
+  daur: 20
+  dtri: 10
+
+# -----------------------------------------------------------------------------
+# post JBAT assembly finalization
+# -----------------------------------------------------------------------------
+
+# assembly files created from manual review in JBAT
+JBAT_REVIEW_ASSEMBLY:
+  daur: config/jbat_review/daur_postYAHS.79bd6f6.review.assembly
+  dtri: config/jbat_review/dtri_postYAHS.79bd6f6.review.assembly
+
+# used for comparison and muller element naming
+PRIOR_ASSEMBLIES:
+  daur: /projectsp/genetics/ellison_lab/matt/sharing/221026_for_mahek_protrac/daur_genome.fasta
+  dtri: /projectsp/genetics/ellison_lab/matt/sharing/221026_for_mahek_protrac/dtri_genome.fasta
+
+
+
+# -----------------------------------------------------------------------------
+# other species assemblies
+# -----------------------------------------------------------------------------
+
+# note that in the readme files of ensembl genomes, we are told that if primary assembly
+# file doesn't exist, toplevel is equivalent because there are no patches or alternate loci
+# we don't want althaps here because we will doublecount some kmers
+OTHER_SPECIES_ASSEMBLIES:
+  dkikkawai: http://ftp.ensemblgenomes.org/pub/metazoa/release-60/fasta/drosophila_kikkawai_gca018152535v1rs/dna/Drosophila_kikkawai_gca018152535v1rs.ASM1815253v1.dna.toplevel.fa.gz
+  dkikhic1v2: https://ftp.ncbi.nlm.nih.gov/genomes/all/GCF/030/179/895/GCF_030179895.1_DkikHiC1v2/GCF_030179895.1_DkikHiC1v2_genomic.fna.gz
+  daur1UCB: https://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/008/042/615/GCA_008042615.1_UCB_Daur_1.0/GCA_008042615.1_UCB_Daur_1.0_genomic.fna.gz
+  dtri11RU: https://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/014/170/255/GCA_014170255.2_RU_Dtri_1.1/GCA_014170255.2_RU_Dtri_1.1_genomic.fna.gz
+  dtan1UCB: https://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/008/042/535/GCA_008042535.1_UCB_Dtan_1.0/GCA_008042535.1_UCB_Dtan_1.0_genomic.fna.gz
+  danahic1: https://sra-download.ncbi.nlm.nih.gov/traces/wgs03/wgs_aux/JA/SI/RA/JASIRA01/JASIRA01.1.fsa_nt.gz
+  dbiphic1v2: https://ftp.ncbi.nlm.nih.gov/genomes/all/GCF/030/179/905/GCF_030179905.1_DbipHiC1v2/GCF_030179905.1_DbipHiC1v2_genomic.fna.gz
+  dtakhic1v2: https://ftp.ncbi.nlm.nih.gov/genomes/all/GCF/030/179/915/GCF_030179915.1_DtakHiC1v2/GCF_030179915.1_DtakHiC1v2_genomic.fna.gz
+  dm6: https://hgdownload.soe.ucsc.edu/goldenPath/dm6/bigZips/dm6.fa.gz
+  droere2: https://hgdownload.soe.ucsc.edu/goldenPath/droEre2/bigZips/droEre2.fa.gz
+  droSec1: https://hgdownload.soe.ucsc.edu/goldenPath/droSec1/bigZips/droSec1.fa.gz
+  droSim1: https://hgdownload.soe.ucsc.edu/goldenPath/droSim1/bigZips/droSim1.fa.gz
+  droWil1: https://hgdownload.soe.ucsc.edu/goldenPath/droWil1/bigZips/droWil1.fa.gz
+  droYak2: https://hgdownload.soe.ucsc.edu/goldenPath/droYak2/bigZips/droYak2.fa.gz
+  droAna3: https://hgdownload.soe.ucsc.edu/goldenPath/droAna3/bigZips/droAna3.fa.gz
+  droPer1: https://hgdownload.soe.ucsc.edu/goldenPath/droPer1/bigZips/droPer1.fa.gz
+  dp4: https://hgdownload.soe.ucsc.edu/goldenPath/dp4/bigZips/dp4.fa.gz
+  droMoj3: https://hgdownload.soe.ucsc.edu/goldenPath/droMoj3/bigZips/droMoj3.fa.gz
+  droVir3: https://hgdownload.soe.ucsc.edu/goldenPath/droVir3/bigZips/droVir3.fa.gz
+  droGri2: https://hgdownload.soe.ucsc.edu/goldenPath/droGri2/bigZips/droGri2.fa.gz
+  
+
+
+# -----------------------------------------------------------------------------
+# moddotplot/kmer similarity
+# -----------------------------------------------------------------------------
+MODDOTPLOT_WINDOW_SIZE: 5000
+
+# -----------------------------------------------------------------------------
+# singularity containers
+# -----------------------------------------------------------------------------
+NANOPACK_CONTAINER: "docker://quay.io/biocontainers/nanopack:1.1.1--hdfd78af_0"
+FASTP_CONTAINER: "docker://quay.io/biocontainers/fastp:0.22.0--h2e03b76_0"
+SEQKIT_CONTAINER: "docker://quay.io/biocontainers/seqkit:2.8.1--h9ee0642_0"
+SAMTOOLS_CONTAINER: "docker://quay.io/biocontainers/samtools:1.20--h50ea8bc_0"
+MINIMAP2_CONTAINER: "docker://quay.io/biocontainers/minimap2:2.24--h5bf99c6_0"
+MINIMAP2_UPDATED_CONTAINER: "docker://quay.io/biocontainers/minimap2:2.28--h577a1d6_4"
+BWAMEM2_CONTAINER: "docker://quay.io/biocontainers/bwa-mem2:2.2.1--h9a82719_1"
+PICARD_CONTAINER: "docker://quay.io/biocontainers/picard:3.0.0--hdfd78af_1"
+BEDTOOLS_CONTAINER: "docker://quay.io/biocontainers/bedtools:2.30.0--h7d7f7ad_2"
+MUMMER4_CONTAINER: "docker://quay.io/biocontainers/mummer4:4.0.0rc1--pl5321h1b792b2_2"
+COOLER_CONTAINER: "docker://quay.io/biocontainers/cooler:0.10.2--pyhdfd78af_0"
+HICTK_CONTAINER: "docker://quay.io/biocontainers/hictk:1.0.0--h636cda1_2"
+PGGB_CONTAINER: "docker://ghcr.io/pangenome/pggb:2024112516190075f7a5"
+BEDGRAPH2BIGWIG_CONTAINER: "docker://quay.io/biocontainers/ucsc-bedgraphtobigwig:472--h9b8f530_1"
+UCSCWIGTOBIGWIG_CONTAINER: "docker://quay.io/biocontainers/ucsc-wigtobigwig:472--h664eb37_2"
+DEEPTOOLS_CONTAINER: "docker://quay.io/biocontainers/deeptools:3.5.5--pyhdfd78af_0"
+TRIMGALORE_CONTAINER: "docker://quay.io/biocontainers/trim-galore:0.6.7--hdfd78af_0"
+MERYL_CONTAINER: "docker://quay.io/biocontainers/meryl:1.4.1--h9948957_2"
+VG_CONTAINER: "docker://quay.io/vgteam/vg:v1.64.1"
+BBMAP_CONTAINER: "docker://quay.io/biocontainers/bbmap:39.19--he5f24ec_0"
+HIFIASM_CONTAINER: "docker://quay.io/biocontainers/hifiasm:0.19.8--h43eeafb_0"
+KMC_CONTAINER: "docker://quay.io/biocontainers/kmc:3.2.4--h6dccd9a_2"
+YAHS_CONTAINER: "docker://quay.io/biocontainers/yahs:1.2a.2--he4a0461_2"
+INSPECTOR_CONTAINER: "docker://quay.io/biocontainers/inspector:1.2--hdfd78af_0"
+MOSDEPTH_CONTAINER: "docker://quay.io/biocontainers/mosdepth:0.3.2--h01d7912_0"
+PURGEHAPLOTIGS_CONTAINER: "docker://quay.io/biocontainers/purge_haplotigs:1.1.2--hdfd78af_0"
+PAIRTOOLS_CONTAINER: "docker://quay.io/biocontainers/pairtools:1.0.3--py39h9e08559_0"
+TRIMMOMATIC_CONTAINER: "docker://quay.io/biocontainers/trimmomatic:0.32--hdfd78af_4"
+SVIMASM_CONTAINER: "docker://quay.io/biocontainers/svim-asm:1.0.3--pyhdfd78af_0"
+MITOZ_CONTAINER: "docker://quay.io/biocontainers/mitoz:3.6--pyhdfd78af_1"
+PBMM2_CONTAINER: "docker://quay.io/biocontainers/pbmm2:1.14.99--h9ee0642_0"
+PRIMER3_CONTAINER: "docker://quay.io/biocontainers/primer3:2.6.1--pl5321hdbdd923_5"
+ISPCR_CONTAINER: "docker://quay.io/biocontainers/ispcr:33--h516909a_1"
+COMPLEASM_CONTAINER: "docker://quay.io/biocontainers/compleasm:0.2.6--pyh7cba7a3_0"

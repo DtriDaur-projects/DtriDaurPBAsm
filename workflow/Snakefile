@@ -17,15 +17,13 @@ include: "rules/simple_hic.smk"
 include: "rules/assemble.smk"
 include: "rules/ygs-final.smk"
 include: "rules/mito.smk"
-#include: "rules/pangenome.smk"
-#include: "rules/interspecies_variants.smk"
 include: "rules/wgs-alignments.smk"
 include: "rules/hifi-mapping.smk"
 include: "rules/read_qc.smk"
 include: "rules/qc.smk"
 include: "rules/kmer_multiplicity.smk"
 include: "rules/y_seq_pcr_design4.smk"
-#include: "rules/pangenome_primary.smk"
+include: "rules/bundle.smk"
 
 wildcard_constraints:
     species="daur|dtri",
@@ -55,12 +53,8 @@ rule all:
         # qc
         rules.collect_read_qc.input,
         rules.collect_qc_results.input,
-        
-        # # haplotype results
-        # #rules.collect_cross_mapping_results.input,
-        # rules.collect_haplotype_results.input,
-        # rules.collect_haplotype_best_mappings.input,
-        # rules.collect_pangenome_results.input,
-        
+                
         # # kmer multiplicity on Y
-        #rules.collect_kmer_multiplicity_results.input,
+        rules.collect_kmer_multiplicity_results.input,
+
+        rules.bundle.output,

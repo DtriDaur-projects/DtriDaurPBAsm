@@ -4,7 +4,7 @@ rule bundle_cleaned_pb_reads:
         expand(rules.hifiadapterfilt.output.stats,species=SP),
         expand(rules.get_contaminant_reads.output.fq,species=SP),
         expand(rules.get_filtered_read_ids_by_kraken2.output,species=SP),
-        expand(rules.kraken2_pacbio.output,species=SP),
+        expand(rules.kraken2_pacbio.output.report,species=SP),
     output:
         directory("results/DtriDaurPBAsm_bundle/hifi/")
     shell:
@@ -220,9 +220,9 @@ rule bundle:
         "results/DtriDaurPBAsm_bundle.tar.gz"
     resources:
         mem_mb=16000,
-        runtime=20,
-        cpus_per_task=32
+        runtime=120,
+        cpus_per_task=64
     threads:
-        32
+        64
     shell:
-        "tar -cf - results/$(basename {output} .tar.gz) | pigz -9 -p {threads} > {output}"
+        "tar -cf - results/$(basename {output} .tar.gz) | pigz -11 -p {threads} > {output}"

@@ -282,7 +282,7 @@ rule meryl_print_other_genomes:
     singularity:
         config.get("MERYL_CONTAINER")
     resources:
-        runtime=10,
+        runtime=20,
         mem_mb=8000,
         cpus_per_task=2
     wildcard_constraints:
@@ -312,7 +312,7 @@ rule summarise_kmer_counts:
     conda:
         "../envs/assembly.yaml"
     resources:
-        mem_mb=16000,
+        mem_mb=48000,
         runtime=10,
         cpus_per_task=2
     wildcard_constraints:

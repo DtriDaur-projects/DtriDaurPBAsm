@@ -133,8 +133,8 @@ rule bundle_correctness_qc:
         """
         mkdir -p {output.final}
         mkdir -p {output.pa}
-        cp -r {input.final} {output.final}
-        cp -r {input.pa} {output.pa}
+        rsync --exclude '*.meryl' {input.final}/* {output.final}
+        rsync --exclude '*.meryl' {input.pa}/* {output.pa}
         """
 
 rule bundle_coverage_qc:
@@ -163,9 +163,9 @@ rule bundle_y_pcr:
 
 rule bundle_kmer_multiplicity:
     input:
-        expand("results/kmer_multiplicity/multiplicity_wig/{species}.genome.genome_kmers.k{k_for_mult}.bw",species=SP,k_for_mult=K_FOR_MULT),
-        expand( "results/kmer_multiplicity/kmer_occupancy_bed_runs/{species}.genome.{x}_kmers.k{k_for_mult}.runs.bed",x=["y-specific"],species=SP,k_for_mult=K_FOR_MULT),
-        expand(rules.summarise_kmer_counts.output,genome=list(config.get("OTHER_SPECIES_ASSEMBLIES").keys()) + SP,k_for_mult=[11]),
+        expand("results/kmer_multiplicity/multiplicity_wig/{species}.genome.genome_kmers.k{k_for_mult}.bw",species=SP,k_for_mult=31),
+        expand( "results/kmer_multiplicity/kmer_occupancy_bed_runs/{species}.genome.{x}_kmers.k{k_for_mult}.runs.bed",x=["y-specific"],species=SP,k_for_mult=18),
+        expand(rules.summarise_kmer_counts.output,genome=list(config.get("OTHER_SPECIES_ASSEMBLIES").keys()) + SP,k_for_mult=K_FOR_MULT),
     output:
         directory("results/DtriDaurPBAsm_bundle/kmer_multiplicity/"),
     shell:
